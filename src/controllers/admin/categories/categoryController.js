@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import * as categoryService from '../services/adminCategoryService.js'
-import { sendSuccess } from '../utils/formatter.js'
-import { flag, nullableId, optionalText, requiredText } from '../utils/zod.js'
+import * as categoryService from '../../../services/admin/categories/categoryService.js'
+import { sendSuccess } from '../../../utils/formatter.js'
+import { flag, nullableId, optionalText, requiredText } from '../../../utils/zod.js'
 
 const categorySchema = z.object({
   name: requiredText(120),

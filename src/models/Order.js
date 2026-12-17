@@ -1,0 +1,53 @@
+import mongoose from 'mongoose'
+import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../constants/order.js'
+
+const orderItemSchema = new mongoose.Schema(
+  {
+    productId: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
+    productName: { type: String, required: true, trim: true },
+    variantId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    variantName: { type: String, default: '', trim: true },
+    image: { type: String, default: '', trim: true },
+    price: { type: Number, required: true, min: 0 },
+    quantity: { type: Number, required: true, min: 1 },
+  },
+  { _id: false },
+)
+
+const statusHistorySchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ORDER_STATUSES, required: true },
+    note: { type: String, default: '', trim: true },
+    changedBy: { type: String, default: 'Hệ thống', trim: true },
+    changedAt: { type: Date, default: Date.now },
+  },
+  { _id: false },
+)
+
+const orderSchema = new mongoose.Schema(
+  {
+    code: { type: String, required: true, unique: true, uppercase: true, trim: true },
+    customerName: { type: String, required: true, trim: true, maxlength: 120 },
+    phone: { type: String, required: true, trim: true, maxlength: 20 },
+    address: { type: String, required: true, trim: true, maxlength: 300 },
+    note: { type: String, default: '', trim: true, maxlength: 500 },
+    items: { type: [orderItemSchema], required: true },
+    itemSummary: { type: String, default: '', trim: true },
+    subtotal: { type: Number, required: true, min: 0 },
+    shippingFee: { type: Number, default: 0, min: 0 },
+    total: { type: Number, required: true, min: 0 },
+    paymentMethod: { type: String, enum: PAYMENT_METHODS, default: 'cod' },
+    paymentStatus: { type: String, enum: PAYMENT_STATUSES, default: 'unpaid' },
+    status: { type: String, enum: ORDER_STATUSES, default: 'pending' },
+    cancelReason: { type: String, default: '', trim: true, maxlength: 500 },
+    stockRestored: { type: Boolean, default: false },
+    statusHistory: { type: [statusHistorySchema], default: [] },
+  },
+  { timestamps: true },
+)
+
+orderSchema.index({ status: 1, createdAt: -1 })
+orderSchema.index({ phone: 1, createdAt: -1 })
+orderSchema.index({ createdAt: -1 })
+
+export const Order = mongoose.model('Order', orderSchema)

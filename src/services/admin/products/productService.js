@@ -1,15 +1,18 @@
-import { Category } from '../models/Category.js'
-import { Product } from '../models/Product.js'
-import { AppError } from '../utils/appError.js'
-import { ensureUniqueField, getDescendantIds, isValidObjectId } from '../utils/dbHelper.js'
-import { buildPaginationMeta, parsePagination } from '../utils/pagination.js'
-import { slugify } from '../utils/slug.js'
+import mongoose from 'mongoose'
+import { Category } from '../../../models/Category.js'
+import { Product } from '../../../models/Product.js'
+import { AppError } from '../../../utils/appError.js'
+import {
+  assertObjectId,
+  ensureUniqueField,
+  escapeRegex,
+  getDescendantIds,
+  isValidObjectId,
+} from '../../../utils/dbHelper.js'
+import { buildPaginationMeta, parsePagination } from '../../../utils/pagination.js'
+import { slugify } from '../../../utils/slug.js'
 
 const LOW_STOCK_THRESHOLD = 5
-
-function assertObjectId(id, message = 'Mã định danh sản phẩm không hợp lệ') {
-  if (!isValidObjectId(id)) throw new AppError(400, message)
-}
 
 function assertProductRules(payload) {
   if (payload.status === 'active' && payload.images.length === 0) {
@@ -63,28 +66,28 @@ function buildProductFields(payload) {
 
 export async function listProducts(query = {}) {
   const { search = '', categoryId = '', status = 'all', stock = 'all' } = query
-  const { page, limit, skip } = parsePagination(query, { defaultLimit: 10, maxLimit: 100 })
+  const { page, limit } = parsePagination(query, { defaultLimit: 10, maxLimit: 100 })
 
   const filter = {}
   const keyword = String(search).trim()
   const catId = String(categoryId).trim()
 
   if (keyword) {
-    filter.name = { $regex: keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' }
+    filter.name = mongoose.trusted({ $regex: escapeRegex(keyword), $options: 'i' })
   }
   if (status === 'active' || status === 'hidden') {
     filter.status = status
   }
   if (stock === 'low') {
-    filter.$or = [
+    filter.$or = mongoose.trusted([
       { 'variants.0': { $exists: true }, 'variants.stock': { $lte: LOW_STOCK_THRESHOLD } },
       { 'variants.0': { $exists: false }, stock: { $lte: LOW_STOCK_THRESHOLD } },
-    ]
+    ])
   } else if (stock === 'out') {
-    filter.$or = [
+    filter.$or = mongoose.trusted([
       { 'variants.0': { $exists: true }, 'variants.stock': 0 },
       { 'variants.0': { $exists: false }, stock: 0 },
-    ]
+    ])
   }
 
   if (catId) {
@@ -93,15 +96,15 @@ export async function listProducts(query = {}) {
     }
     const allCats = await Category.find().select('_id parentId').lean()
     const allowedIds = new Set([catId, ...getDescendantIds(allCats, catId)])
-    filter.categoryId = { $in: [...allowedIds] }
+    filter.categoryId = mongoose.trusted({ $in: [...allowedIds] })
   }
 
   const total = await Product.countDocuments(filter)
   const pagination = buildPaginationMeta({ total, page, limit })
-  const effectiveSkip = (pagination.page - 1) * pagination.limit
+  const skip = (pagination.page - 1) * pagination.limit
   const items = await Product.find(filter)
     .sort({ updatedAt: -1 })
-    .skip(effectiveSkip)
+    .skip(skip)
     .limit(pagination.limit)
     .lean()
 
@@ -109,7 +112,7 @@ export async function listProducts(query = {}) {
 }
 
 export async function getProductDetail(id) {
-  assertObjectId(id)
+  assertObjectId(id, 'Mã định danh sản phẩm không hợp lệ')
   const product = await Product.findById(id).lean()
   if (!product) throw new AppError(404, 'Không tìm thấy sản phẩm')
   return product
@@ -126,7 +129,7 @@ export async function createProduct(payload) {
 }
 
 export async function updateProduct(id, payload) {
-  assertObjectId(id)
+  assertObjectId(id, 'Mã định danh sản phẩm không hợp lệ')
   const target = await Product.findById(id)
   if (!target) throw new AppError(404, 'Không tìm thấy sản phẩm')
 
@@ -140,7 +143,7 @@ export async function updateProduct(id, payload) {
 }
 
 export async function updateProductStockQuick(id, payload) {
-  assertObjectId(id)
+  assertObjectId(id, 'Mã định danh sản phẩm không hợp lệ')
   const target = await Product.findById(id)
   if (!target) throw new AppError(404, 'Không tìm thấy sản phẩm')
 
@@ -165,7 +168,7 @@ export async function updateProductStockQuick(id, payload) {
 }
 
 export async function toggleProductStatus(id, status) {
-  assertObjectId(id)
+  assertObjectId(id, 'Mã định danh sản phẩm không hợp lệ')
   const target = await Product.findById(id)
   if (!target) throw new AppError(404, 'Không tìm thấy sản phẩm')
 
@@ -180,7 +183,7 @@ export async function toggleProductStatus(id, status) {
 }
 
 export async function deleteProduct(id) {
-  assertObjectId(id)
+  assertObjectId(id, 'Mã định danh sản phẩm không hợp lệ')
   const target = await Product.findById(id)
   if (!target) throw new AppError(404, 'Không tìm thấy sản phẩm')
 

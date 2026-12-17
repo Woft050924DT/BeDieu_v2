@@ -7,8 +7,8 @@ import {
   toggleProductStatus,
   updateProduct,
   updateProductStockQuick,
-} from '../controllers/adminProduct.js'
-import { requireAdmin, requireAuth } from '../middleware/auth.js'
+} from '../../controllers/admin/products/productController.js'
+import { requireAdmin, requireAuth } from '../../middleware/auth.js'
 
 const router = Router()
 router.use(requireAuth, requireAdmin)

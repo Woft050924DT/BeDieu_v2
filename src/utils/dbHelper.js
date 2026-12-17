@@ -1,13 +1,22 @@
 import mongoose from 'mongoose'
+import { AppError } from './appError.js'
 
 export function isValidObjectId(id) {
   return mongoose.Types.ObjectId.isValid(id)
 }
 
+export function assertObjectId(id, message = 'Mã định danh không hợp lệ') {
+  if (!isValidObjectId(id)) throw new AppError(400, message)
+}
+
+export function escapeRegex(value) {
+  return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 export async function ensureUniqueField(Model, field, baseValue, excludeId = null) {
   let candidate = baseValue
   let counter = 2
-  const excludeFilter = excludeId ? { _id: { $ne: excludeId } } : {}
+  const excludeFilter = excludeId ? { _id: mongoose.trusted({ $ne: excludeId }) } : {}
 
   while (await Model.exists({ [field]: candidate, ...excludeFilter })) {
     candidate = `${baseValue}-${counter}`

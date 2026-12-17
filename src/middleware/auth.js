@@ -22,3 +22,10 @@ export function requireAdmin(req, res, next) {
   }
   return next()
 }
+
+export function requireStaffOrAdmin(req, res, next) {
+  if (!req.user || !['admin', 'staff'].includes(req.user.role)) {
+    return res.status(403).json({ message: 'Bạn không có quyền thực hiện thao tác này' })
+  }
+  return next()
+}

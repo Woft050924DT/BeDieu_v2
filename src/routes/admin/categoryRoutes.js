@@ -5,8 +5,8 @@ import {
   listCategories,
   toggleCategoryStatus,
   updateCategory,
-} from '../controllers/adminCategory.js'
-import { requireAdmin, requireAuth } from '../middleware/auth.js'
+} from '../../controllers/admin/categories/categoryController.js'
+import { requireAdmin, requireAuth } from '../../middleware/auth.js'
 
 const router = Router()
 router.use(requireAuth, requireAdmin)

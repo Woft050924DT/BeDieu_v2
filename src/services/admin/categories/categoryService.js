@@ -1,13 +1,10 @@
-import { Category } from '../models/Category.js'
-import { Product } from '../models/Product.js'
-import { AppError } from '../utils/appError.js'
-import { ensureUniqueField, getDescendantIds, isValidObjectId } from '../utils/dbHelper.js'
-import { buildPaginationMeta, parsePagination } from '../utils/pagination.js'
-import { generateCategoryCode, slugify } from '../utils/slug.js'
-
-function assertObjectId(id, message = 'Mã định danh danh mục không hợp lệ') {
-  if (!isValidObjectId(id)) throw new AppError(400, message)
-}
+import mongoose from 'mongoose'
+import { Category } from '../../../models/Category.js'
+import { Product } from '../../../models/Product.js'
+import { AppError } from '../../../utils/appError.js'
+import { assertObjectId, ensureUniqueField, getDescendantIds } from '../../../utils/dbHelper.js'
+import { buildPaginationMeta, parsePagination } from '../../../utils/pagination.js'
+import { generateCategoryCode, slugify } from '../../../utils/slug.js'
 
 export async function listCategories(query = {}) {
   const { search = '', status = 'all' } = query
@@ -64,14 +61,10 @@ export async function listCategories(query = {}) {
 
   const { page, limit } = parsePagination(query, { defaultLimit: 10, maxLimit: 100 })
 
-  // Khi đang lọc thì phân trang theo danh sách kết quả; khi không lọc thì phân trang theo nhánh gốc để không cắt đứt cha-con
   if (isFiltered) {
     const pagination = buildPaginationMeta({ total: items.length, page, limit })
     const start = (pagination.page - 1) * pagination.limit
-    return {
-      items: items.slice(start, start + pagination.limit),
-      pagination,
-    }
+    return { items: items.slice(start, start + pagination.limit), pagination }
   }
 
   const roots = items.filter((cat) => !cat.parentId)
@@ -125,7 +118,7 @@ export async function createCategory(payload) {
 }
 
 export async function updateCategory(id, payload) {
-  assertObjectId(id)
+  assertObjectId(id, 'Mã định danh danh mục không hợp lệ')
 
   const target = await Category.findById(id)
   if (!target) throw new AppError(404, 'Không tìm thấy danh mục')
@@ -145,7 +138,7 @@ export async function updateCategory(id, payload) {
     }
   }
 
-  const siblings = await Category.find({ parentId, _id: { $ne: id } }).select('name').lean()
+  const siblings = await Category.find({ parentId, _id: mongoose.trusted({ $ne: id }) }).select('name').lean()
   if (siblings.some((c) => c.name.toLowerCase() === payload.name.toLowerCase())) {
     throw new AppError(409, 'Tên danh mục đã tồn tại trong cùng cấp danh mục cha')
   }
@@ -163,7 +156,7 @@ export async function updateCategory(id, payload) {
 }
 
 export async function toggleCategoryStatus(id, isActive) {
-  assertObjectId(id)
+  assertObjectId(id, 'Mã định danh danh mục không hợp lệ')
 
   const target = await Category.findById(id)
   if (!target) throw new AppError(404, 'Không tìm thấy danh mục')
@@ -174,7 +167,7 @@ export async function toggleCategoryStatus(id, isActive) {
 }
 
 export async function deleteCategory(id) {
-  assertObjectId(id)
+  assertObjectId(id, 'Mã định danh danh mục không hợp lệ')
 
   const target = await Category.findById(id)
   if (!target) throw new AppError(404, 'Không tìm thấy danh mục')
