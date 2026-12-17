@@ -1,5 +1,6 @@
 import { ZodError } from 'zod'
 import { isProd } from '../config/env.js'
+import { AppError } from './appError.js'
 
 export function notFound(req, res) {
   res.status(404).json({ message: 'Không tìm thấy API' })
@@ -18,6 +19,22 @@ export function errorHandler(err, req, res, next) {
       message: err.issues[0]?.message || 'Dữ liệu không hợp lệ',
       errors,
     })
+  }
+
+  if (err instanceof AppError) {
+    return res.status(err.status).json({ message: err.message })
+  }
+
+  if (err.name === 'TokenExpiredError' || err.name === 'JsonWebTokenError') {
+    return res.status(401).json({ message: 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ' })
+  }
+
+  if (err.name === 'CastError') {
+    return res.status(400).json({ message: 'Mã định danh không hợp lệ' })
+  }
+
+  if (err.code === 11000) {
+    return res.status(409).json({ message: 'Dữ liệu đã tồn tại trong hệ thống' })
   }
 
   if (err.type === 'entity.parse.failed') {
