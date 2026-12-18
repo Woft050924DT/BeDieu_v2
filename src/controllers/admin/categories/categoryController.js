@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import * as categoryService from '../../../services/admin/categories/categoryService.js'
+import * as categoryService from '../../../services/admin/categories/index.js'
 import { sendSuccess } from '../../../utils/formatter.js'
 import { flag, nullableId, optionalText, requiredText } from '../../../utils/zod.js'
 

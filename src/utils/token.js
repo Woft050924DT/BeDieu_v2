@@ -58,3 +58,17 @@ export async function issueRefreshToken(userId, req) {
 
 export const revokeAllTokens = (userId) =>
   RefreshToken.updateMany({ userId, revoked: false }, { $set: { revoked: true } })
+
+
+export function verifyAccessOptional(token, callback) {
+  return jwt.verify(
+    token,
+    env.JWT_ACCESS_SECRET,
+    {
+      algorithms: [jwtOptions.algorithm],
+      issuer: jwtOptions.issuer,
+      audience: jwtOptions.audience,
+    },
+    callback,
+  )
+}

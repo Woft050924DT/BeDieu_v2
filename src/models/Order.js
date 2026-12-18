@@ -42,6 +42,7 @@ const orderSchema = new mongoose.Schema(
     cancelReason: { type: String, default: '', trim: true, maxlength: 500 },
     stockRestored: { type: Boolean, default: false },
     statusHistory: { type: [statusHistorySchema], default: [] },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true },
 )
@@ -49,5 +50,6 @@ const orderSchema = new mongoose.Schema(
 orderSchema.index({ status: 1, createdAt: -1 })
 orderSchema.index({ phone: 1, createdAt: -1 })
 orderSchema.index({ createdAt: -1 })
+orderSchema.index({userId: 1, createdAt: -1})
 
 export const Order = mongoose.model('Order', orderSchema)

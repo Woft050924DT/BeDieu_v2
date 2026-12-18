@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../../../constants/order.js'
-import * as orderService from '../../../services/admin/orders/orderService.js'
+import * as orderService from '../../../services/admin/orders/index.js'
 import { sendSuccess } from '../../../utils/formatter.js'
 import { nonNegativeInt, optionalText, requiredText } from '../../../utils/zod.js'
 

@@ -55,8 +55,3 @@ export async function listCustomers(query = {}) {
 
   return { items, pagination }
 }
-
-export async function getCustomerOrders(phone) {
-  const cleanPhone = String(phone || '').trim()
-  return Order.find({ phone: cleanPhone }).sort({ createdAt: -1 }).lean()
-}

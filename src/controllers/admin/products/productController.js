@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import * as productService from '../../../services/admin/products/productService.js'
+import * as productService from '../../../services/admin/products/index.js'
 import { sendSuccess } from '../../../utils/formatter.js'
 import { flag, nonNegativeInt, optionalText, requiredText } from '../../../utils/zod.js'
 

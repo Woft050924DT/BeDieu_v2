@@ -1,4 +1,4 @@
-import { verifyAccess } from '../utils/token.js'
+import { verifyAccess, verifyAccessOptional } from '../utils/token.js'
 
 export function requireAuth(req, res, next) {
   const authorization = req.get('authorization') || ''
@@ -28,4 +28,19 @@ export function requireStaffOrAdmin(req, res, next) {
     return res.status(403).json({ message: 'Bạn không có quyền thực hiện thao tác này' })
   }
   return next()
+}
+
+export function optionalAuth(req, res, next) {
+  const authorization = req.get('authorization') || ''
+  if (!authorization.startsWith('Bearer ')) return next()
+
+  const token = authorization.slice(7).trim()
+  if (!token) return next()
+
+  return verifyAccessOptional(token, (err, payload) => {
+    if (!err && payload) {
+      req.user = { id: String(payload.sub), role: payload.role }
+    }
+    next()
+  })
 }

@@ -1,4 +1,4 @@
-import * as customerService from '../../../services/admin/customers/customerService.js'
+import * as customerService from '../../../services/admin/customers/index.js'
 import { sendSuccess } from '../../../utils/formatter.js'
 
 export async function listCustomers(req, res) {
