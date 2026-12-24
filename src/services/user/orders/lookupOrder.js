@@ -1,9 +1,10 @@
 import { Order } from '../../../models/Order.js'
 import { AppError } from '../../../utils/appError.js'
+import { normalizePhone } from '../../../utils/zod.js'
 
 export async function lookupOrder({ code, phone }) {
   const cleanCode = String(code || '').trim().replace(/^#/, '').toUpperCase()
-  const cleanPhone = String(phone || '').trim()
+  const cleanPhone = normalizePhone(phone)
 
   if (!cleanCode || !cleanPhone) {
     throw new AppError(400, 'Vui lòng nhập đầy đủ mã đơn hàng và số điện thoại')

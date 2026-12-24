@@ -1,9 +1,11 @@
 import { randomInt } from 'node:crypto'
 import mongoose from 'mongoose'
+import { Category } from '../../../models/Category.js'
 import { Order } from '../../../models/Order.js'
 import { Product } from '../../../models/Product.js'
 import { AppError } from '../../../utils/appError.js'
 import { isValidObjectId } from '../../../utils/dbHelper.js'
+import { filterActiveCategories } from '../../user/categories/filterActiveCategories.js'
 
 export function buildItemSummary(items) {
   return items
@@ -44,6 +46,13 @@ export async function prepareOrderEntries(rawItems, session) {
   const mergedItems = mergeOrderItems(rawItems)
   const entries = []
 
+  const catQuery = Category.find().select('_id parentId isActive').lean()
+  if (session) catQuery.session(session)
+  const allCategories = await catQuery
+  const activeCategoryIds = new Set(
+    filterActiveCategories(allCategories).map((c) => String(c._id)),
+  )
+
   for (const rawItem of mergedItems) {
     if (!isValidObjectId(rawItem.productId)) {
       throw new AppError(400, 'Mã sản phẩm trong đơn không hợp lệ')
@@ -59,11 +68,23 @@ export async function prepareOrderEntries(rawItems, session) {
     if (product.status !== 'active') {
       throw new AppError(400, `Sản phẩm "${product.name}" hiện đang tạm ẩn, không thể đặt hàng`)
     }
+    if (!activeCategoryIds.has(String(product.categoryId))) {
+      throw new AppError(
+        400,
+        `Sản phẩm "${product.name}" thuộc danh mục đang tạm ẩn, không thể đặt hàng`,
+      )
+    }
 
     if (product.variants.length > 0) {
       const variant = rawItem.variantId ? product.variants.id(rawItem.variantId) : null
       if (!variant) {
         throw new AppError(400, `Vui lòng chọn phân loại hợp lệ cho "${product.name}"`)
+      }
+      if (!variant.price || variant.price <= 0) {
+        throw new AppError(
+          400,
+          `Sản phẩm "${product.name}" (${variant.name}) có giá Liên hệ, không thể đặt mua trực tiếp`,
+        )
       }
       entries.push({
         productId: product._id,
@@ -79,6 +100,12 @@ export async function prepareOrderEntries(rawItems, session) {
         },
       })
     } else {
+      if (!product.price || product.price <= 0) {
+        throw new AppError(
+          400,
+          `Sản phẩm "${product.name}" có giá Liên hệ, không thể đặt mua trực tiếp`,
+        )
+      }
       entries.push({
         productId: product._id,
         variantId: null,
