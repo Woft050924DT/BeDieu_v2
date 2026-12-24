@@ -5,14 +5,16 @@ import {
   buildItemSummary,
   generateOrderCode,
   prepareOrderEntries,
-  reserveStock,
 } from './orderHelper.js'
+import { reserveStock } from './orderStockHelper.js'
 
 export async function createOrder(payload, actorLabel = 'Admin') {
   let createdOrder
 
   await mongoose.connection.transaction(async (session) => {
-    const entries = await prepareOrderEntries(payload.items, session)
+    const entries = await prepareOrderEntries(payload.items, session, {
+      requireActiveCategory: false,
+    })
     for (const entry of entries) {
       await reserveStock(entry, session)
     }

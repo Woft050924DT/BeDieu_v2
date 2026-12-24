@@ -1,11 +1,13 @@
 import { randomInt } from 'node:crypto'
-import mongoose from 'mongoose'
+import { MAX_ORDER_ITEM_QUANTITY } from '../../../constants/order.js'
 import { Category } from '../../../models/Category.js'
 import { Order } from '../../../models/Order.js'
 import { Product } from '../../../models/Product.js'
 import { AppError } from '../../../utils/appError.js'
+import { filterActiveCategories } from '../../../utils/categoryTree.js'
 import { isValidObjectId } from '../../../utils/dbHelper.js'
-import { filterActiveCategories } from '../../user/categories/filterActiveCategories.js'
+
+export { reserveStock, restoreOrderStock } from './orderStockHelper.js'
 
 export function buildItemSummary(items) {
   return items
@@ -23,14 +25,21 @@ export async function generateOrderCode(session) {
   throw new AppError(500, 'Không thể tạo mã đơn hàng duy nhất, vui lòng thử lại')
 }
 
-// Gộp các dòng trùng cùng (productId, variantId) để không trừ/cộng sai khi khách gửi lặp dòng
+// Gộp các dòng trùng cùng (productId, variantId) và chặn vượt trần số lượng sau khi gộp
 export function mergeOrderItems(rawItems) {
   const merged = new Map()
   for (const item of rawItems) {
     const key = `${item.productId}:${item.variantId || ''}`
     const existing = merged.get(key)
+    const nextQty = (existing?.quantity || 0) + item.quantity
+    if (nextQty > MAX_ORDER_ITEM_QUANTITY) {
+      throw new AppError(
+        400,
+        `Mỗi sản phẩm trong đơn chỉ được đặt tối đa ${MAX_ORDER_ITEM_QUANTITY} chiếc`,
+      )
+    }
     if (existing) {
-      existing.quantity += item.quantity
+      existing.quantity = nextQty
     } else {
       merged.set(key, {
         productId: item.productId,
@@ -42,16 +51,45 @@ export function mergeOrderItems(rawItems) {
   return [...merged.values()]
 }
 
-export async function prepareOrderEntries(rawItems, session) {
+function buildOrderEntry(product, variant, quantity) {
+  const price = variant ? variant.price : product.price
+  if (!price || price <= 0) {
+    const label = variant ? `"${product.name}" (${variant.name})` : `"${product.name}"`
+    throw new AppError(400, `Sản phẩm ${label} có giá Liên hệ, không thể đặt mua trực tiếp`)
+  }
+
+  return {
+    productId: product._id,
+    variantId: variant ? variant._id : null,
+    snapshot: {
+      productId: product._id,
+      productName: product.name,
+      variantId: variant ? variant._id : null,
+      variantName: variant ? variant.name : '',
+      image: variant
+        ? product.images[variant.imageIndex]?.src || product.images[0]?.src || ''
+        : product.images[0]?.src || '',
+      price,
+      quantity,
+    },
+  }
+}
+
+export async function prepareOrderEntries(
+  rawItems,
+  session,
+  { requireActiveCategory = true } = {},
+) {
   const mergedItems = mergeOrderItems(rawItems)
   const entries = []
 
-  const catQuery = Category.find().select('_id parentId isActive').lean()
-  if (session) catQuery.session(session)
-  const allCategories = await catQuery
-  const activeCategoryIds = new Set(
-    filterActiveCategories(allCategories).map((c) => String(c._id)),
-  )
+  let activeCategoryIds = null
+  if (requireActiveCategory) {
+    const catQuery = Category.find().select('_id parentId isActive').lean()
+    if (session) catQuery.session(session)
+    const allCategories = await catQuery
+    activeCategoryIds = new Set(filterActiveCategories(allCategories).map((c) => String(c._id)))
+  }
 
   for (const rawItem of mergedItems) {
     if (!isValidObjectId(rawItem.productId)) {
@@ -68,7 +106,7 @@ export async function prepareOrderEntries(rawItems, session) {
     if (product.status !== 'active') {
       throw new AppError(400, `Sản phẩm "${product.name}" hiện đang tạm ẩn, không thể đặt hàng`)
     }
-    if (!activeCategoryIds.has(String(product.categoryId))) {
+    if (activeCategoryIds && !activeCategoryIds.has(String(product.categoryId))) {
       throw new AppError(
         400,
         `Sản phẩm "${product.name}" thuộc danh mục đang tạm ẩn, không thể đặt hàng`,
@@ -80,98 +118,11 @@ export async function prepareOrderEntries(rawItems, session) {
       if (!variant) {
         throw new AppError(400, `Vui lòng chọn phân loại hợp lệ cho "${product.name}"`)
       }
-      if (!variant.price || variant.price <= 0) {
-        throw new AppError(
-          400,
-          `Sản phẩm "${product.name}" (${variant.name}) có giá Liên hệ, không thể đặt mua trực tiếp`,
-        )
-      }
-      entries.push({
-        productId: product._id,
-        variantId: variant._id,
-        snapshot: {
-          productId: product._id,
-          productName: product.name,
-          variantId: variant._id,
-          variantName: variant.name,
-          image: product.images[variant.imageIndex]?.src || product.images[0]?.src || '',
-          price: variant.price,
-          quantity: rawItem.quantity,
-        },
-      })
+      entries.push(buildOrderEntry(product, variant, rawItem.quantity))
     } else {
-      if (!product.price || product.price <= 0) {
-        throw new AppError(
-          400,
-          `Sản phẩm "${product.name}" có giá Liên hệ, không thể đặt mua trực tiếp`,
-        )
-      }
-      entries.push({
-        productId: product._id,
-        variantId: null,
-        snapshot: {
-          productId: product._id,
-          productName: product.name,
-          variantId: null,
-          variantName: '',
-          image: product.images[0]?.src || '',
-          price: product.price,
-          quantity: rawItem.quantity,
-        },
-      })
+      entries.push(buildOrderEntry(product, null, rawItem.quantity))
     }
   }
 
   return entries
-}
-
-// Trừ tồn kho nguyên tử kèm điều kiện stock >= quantity (chống race condition bán quá tồn kho)
-export async function reserveStock({ productId, variantId, snapshot }, session) {
-  const { quantity, productName, variantName } = snapshot
-  const filter = variantId
-    ? {
-        _id: productId,
-        variants: mongoose.trusted({ $elemMatch: { _id: variantId, stock: { $gte: quantity } } }),
-      }
-    : {
-        _id: productId,
-        stock: mongoose.trusted({ $gte: quantity }),
-      }
-
-  const stockPath = variantId ? 'variants.$.stock' : 'stock'
-  const result = await Product.updateOne(
-    filter,
-    { $inc: { [stockPath]: -quantity }, $set: { hasOrders: true } },
-    { session },
-  )
-
-  if (!result.modifiedCount) {
-    const label = variantName ? `${productName} (${variantName})` : productName
-    throw new AppError(409, `"${label}" không còn đủ hàng trong kho`)
-  }
-}
-
-// Hoàn tồn kho nguyên tử bằng $inc; trả về danh sách các dòng không hoàn được nếu SP/phân loại đã bị xóa
-export async function restoreOrderStock(order, session) {
-  const missingItems = []
-
-  for (const item of order.items) {
-    const filter = item.variantId
-      ? { _id: item.productId, 'variants._id': item.variantId }
-      : { _id: item.productId }
-
-    const stockPath = item.variantId ? 'variants.$.stock' : 'stock'
-    const result = await Product.updateOne(
-      filter,
-      { $inc: { [stockPath]: item.quantity } },
-      { session },
-    )
-
-    if (!result.modifiedCount) {
-      const label = item.variantName ? `${item.productName} (${item.variantName})` : item.productName
-      missingItems.push(label)
-    }
-  }
-
-  return { missingItems }
 }

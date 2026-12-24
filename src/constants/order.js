@@ -19,3 +19,6 @@ export const PAYMENT_STATUSES = ['unpaid', 'paid']
 
 export const FREE_SHIPPING_THRESHOLD = 500000
 export const DEFAULT_SHIPPING_FEE = 30000
+
+export const MAX_ORDER_ITEMS = 50
+export const MAX_ORDER_ITEM_QUANTITY = 100

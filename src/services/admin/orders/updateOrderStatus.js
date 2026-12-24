@@ -3,7 +3,7 @@ import { NEXT_STATUS_MAP, ORDER_STATUS_LABELS } from '../../../constants/order.j
 import { Order } from '../../../models/Order.js'
 import { AppError } from '../../../utils/appError.js'
 import { assertObjectId } from '../../../utils/dbHelper.js'
-import { restoreOrderStock } from './orderHelper.js'
+import { restoreOrderStock } from './orderStockHelper.js'
 
 export async function updateOrderStatus(id, { status: nextStatus, note = '' }, actorLabel = 'Admin') {
   assertObjectId(id, 'Mã định danh đơn hàng không hợp lệ')

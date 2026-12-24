@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../../../constants/order.js'
 import * as orderService from '../../../services/admin/orders/index.js'
 import { sendSuccess } from '../../../utils/formatter.js'
-import { nonNegativeInt, optionalText, requiredText, vnPhone } from '../../../utils/zod.js'
+import { nonNegativeInt, optionalText, orderItems, requiredText, vnPhone } from '../../../utils/zod.js'
 
 const createOrderSchema = z.object({
   customerName: requiredText(120),
@@ -12,16 +12,7 @@ const createOrderSchema = z.object({
   paymentMethod: z.enum(PAYMENT_METHODS).default('cod'),
   paymentStatus: z.enum(PAYMENT_STATUSES).default('unpaid'),
   shippingFee: nonNegativeInt().optional(),
-  items: z
-    .array(
-      z.object({
-        productId: requiredText(64),
-        variantId: z.string().trim().nullable().optional(),
-        quantity: z.number().int().min(1).max(100),
-      }),
-    )
-    .min(1)
-    .max(50),
+  items: orderItems(),
 })
 
 const updateStatusSchema = z.object({

@@ -2,7 +2,7 @@ import mongoose from 'mongoose'
 import { Order } from '../../../models/Order.js'
 import { AppError } from '../../../utils/appError.js'
 import { assertObjectId } from '../../../utils/dbHelper.js'
-import { restoreOrderStock } from './orderHelper.js'
+import { restoreOrderStock } from './orderStockHelper.js'
 
 export async function confirmOrderReturnStock(id, actorLabel = 'Admin') {
   assertObjectId(id, 'Mã định danh đơn hàng không hợp lệ')

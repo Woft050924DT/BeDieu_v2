@@ -1,12 +1,12 @@
-import { Router } from "express";
-import { login, logout, refresh, register } from "../controllers/auth.js";
-import { loginLimiter, registerLimiter } from "../middleware/rateLimit.js";
+import { Router } from 'express'
+import { login, logout, refresh, register } from '../controllers/auth.js'
+import { loginLimiter, registerLimiter } from '../middleware/rateLimit.js'
 
-const router = Router();
+const router = Router()
 
-router.post("/login", loginLimiter, login);
-router.post("/register", registerLimiter, register);
-router.post("/refresh", refresh);
-router.post("/logout", logout);
+router.post('/login', loginLimiter, login)
+router.post('/register', registerLimiter, register)
+router.post('/refresh', refresh)
+router.post('/logout', logout)
 
-export default router;
+export default router

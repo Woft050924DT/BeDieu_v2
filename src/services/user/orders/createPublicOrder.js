@@ -5,8 +5,8 @@ import {
   buildItemSummary,
   generateOrderCode,
   prepareOrderEntries,
-  reserveStock,
 } from '../../admin/orders/orderHelper.js'
+import { reserveStock } from '../../admin/orders/orderStockHelper.js'
 
 export async function createPublicOrder(payload, userId = null) {
   let createdOrder
