@@ -22,7 +22,10 @@ export function errorHandler(err, req, res, next) {
   }
 
   if (err instanceof AppError) {
-    return res.status(err.status).json({ message: err.message })
+    return res.status(err.status).json({
+      message: err.message,
+      ...(err.code ? { code: err.code } : {}),
+    })
   }
 
   if (err.name === 'TokenExpiredError' || err.name === 'JsonWebTokenError') {
@@ -35,6 +38,16 @@ export function errorHandler(err, req, res, next) {
 
   if (err.code === 11000) {
     return res.status(409).json({ message: 'Dữ liệu đã tồn tại trong hệ thống' })
+  }
+
+  if (
+    err.code === 112 ||
+    err.hasErrorLabel?.('TransientTransactionError') ||
+    err.errorLabels?.includes('TransientTransactionError')
+  ) {
+    return res.status(409).json({
+      message: 'Sản phẩm đang có nhiều người đặt cùng lúc, vui lòng thử lại sau giây lát',
+    })
   }
 
   if (err.type === 'entity.parse.failed') {

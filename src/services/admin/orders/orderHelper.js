@@ -6,6 +6,10 @@ import { Product } from '../../../models/Product.js'
 import { AppError } from '../../../utils/appError.js'
 import { filterActiveCategories } from '../../../utils/categoryTree.js'
 import { isValidObjectId } from '../../../utils/dbHelper.js'
+import {
+  calcSalePrice,
+  findActivePromotionMapForProducts,
+} from '../../../utils/promotionHelper.js'
 
 export { reserveStock, restoreOrderStock } from './orderStockHelper.js'
 
@@ -25,7 +29,7 @@ export async function generateOrderCode(session) {
   throw new AppError(500, 'Không thể tạo mã đơn hàng duy nhất, vui lòng thử lại')
 }
 
-// Gộp các dòng trùng cùng (productId, variantId) và chặn vượt trần số lượng sau khi gộp
+// Gộp các dòng trùng cùng (productId, variantId), chặn vượt trần và sắp xếp cố định để tránh WriteConflict chéo
 export function mergeOrderItems(rawItems) {
   const merged = new Map()
   for (const item of rawItems) {
@@ -48,15 +52,25 @@ export function mergeOrderItems(rawItems) {
       })
     }
   }
-  return [...merged.values()]
+  return [...merged.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, value]) => value)
 }
 
-function buildOrderEntry(product, variant, quantity) {
-  const price = variant ? variant.price : product.price
-  if (!price || price <= 0) {
+export async function loadActiveCategoryIdSet() {
+  const allCategories = await Category.find().select('_id parentId isActive').lean()
+  return new Set(filterActiveCategories(allCategories).map((c) => String(c._id)))
+}
+
+function buildOrderEntry(product, variant, quantity, promo) {
+  const originalPrice = variant ? variant.price : product.price
+  if (!originalPrice || originalPrice <= 0) {
     const label = variant ? `"${product.name}" (${variant.name})` : `"${product.name}"`
     throw new AppError(400, `Sản phẩm ${label} có giá Liên hệ, không thể đặt mua trực tiếp`)
   }
+
+  const salePrice = promo ? calcSalePrice(originalPrice, promo) : originalPrice
+  const hasDiscount = Boolean(promo) && salePrice < originalPrice
 
   return {
     productId: product._id,
@@ -69,8 +83,11 @@ function buildOrderEntry(product, variant, quantity) {
       image: variant
         ? product.images[variant.imageIndex]?.src || product.images[0]?.src || ''
         : product.images[0]?.src || '',
-      price,
+      originalPrice,
+      price: hasDiscount ? salePrice : originalPrice,
       quantity,
+      promotionId: hasDiscount ? promo._id : null,
+      promotionName: hasDiscount ? promo.name : '',
     },
   }
 }
@@ -78,18 +95,19 @@ function buildOrderEntry(product, variant, quantity) {
 export async function prepareOrderEntries(
   rawItems,
   session,
-  { requireActiveCategory = true } = {},
+  { requireActiveCategory = true, activeCategoryIds = null } = {},
 ) {
   const mergedItems = mergeOrderItems(rawItems)
   const entries = []
 
-  let activeCategoryIds = null
-  if (requireActiveCategory) {
-    const catQuery = Category.find().select('_id parentId isActive').lean()
-    if (session) catQuery.session(session)
-    const allCategories = await catQuery
-    activeCategoryIds = new Set(filterActiveCategories(allCategories).map((c) => String(c._id)))
-  }
+  const allowedCategoryIds = requireActiveCategory
+    ? activeCategoryIds || (await loadActiveCategoryIdSet())
+    : null
+
+  const promoMap = await findActivePromotionMapForProducts(
+    mergedItems.map((it) => it.productId),
+    { session },
+  )
 
   for (const rawItem of mergedItems) {
     if (!isValidObjectId(rawItem.productId)) {
@@ -106,21 +124,22 @@ export async function prepareOrderEntries(
     if (product.status !== 'active') {
       throw new AppError(400, `Sản phẩm "${product.name}" hiện đang tạm ẩn, không thể đặt hàng`)
     }
-    if (activeCategoryIds && !activeCategoryIds.has(String(product.categoryId))) {
+    if (allowedCategoryIds && !allowedCategoryIds.has(String(product.categoryId))) {
       throw new AppError(
         400,
         `Sản phẩm "${product.name}" thuộc danh mục đang tạm ẩn, không thể đặt hàng`,
       )
     }
 
+    const promo = promoMap.get(String(product._id)) || null
     if (product.variants.length > 0) {
       const variant = rawItem.variantId ? product.variants.id(rawItem.variantId) : null
       if (!variant) {
         throw new AppError(400, `Vui lòng chọn phân loại hợp lệ cho "${product.name}"`)
       }
-      entries.push(buildOrderEntry(product, variant, rawItem.quantity))
+      entries.push(buildOrderEntry(product, variant, rawItem.quantity, promo))
     } else {
-      entries.push(buildOrderEntry(product, null, rawItem.quantity))
+      entries.push(buildOrderEntry(product, null, rawItem.quantity, promo))
     }
   }
 

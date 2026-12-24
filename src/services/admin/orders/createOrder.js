@@ -20,9 +20,13 @@ export async function createOrder(payload, actorLabel = 'Admin') {
     }
 
     const snapshots = entries.map((e) => e.snapshot)
-    const subtotal = snapshots.reduce((sum, it) => sum + it.price * it.quantity, 0)
-    const shippingFee = payload.shippingFee ?? (subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : DEFAULT_SHIPPING_FEE)
-    const total = subtotal + shippingFee
+    const originalSubtotal = snapshots.reduce((sum, it) => sum + it.originalPrice * it.quantity, 0)
+    const payableSubtotal = snapshots.reduce((sum, it) => sum + it.price * it.quantity, 0)
+    const discountTotal = originalSubtotal - payableSubtotal
+    const shippingFee =
+      payload.shippingFee ??
+      (payableSubtotal >= FREE_SHIPPING_THRESHOLD ? 0 : DEFAULT_SHIPPING_FEE)
+    const total = payableSubtotal + shippingFee
     const code = await generateOrderCode(session)
 
     const [created] = await Order.create(
@@ -35,14 +39,20 @@ export async function createOrder(payload, actorLabel = 'Admin') {
           note: payload.note,
           items: snapshots,
           itemSummary: buildItemSummary(snapshots),
-          subtotal,
+          subtotal: originalSubtotal,
+          discountTotal,
           shippingFee,
           total,
           paymentMethod: payload.paymentMethod,
           paymentStatus: payload.paymentStatus || 'unpaid',
           status: 'pending',
           statusHistory: [
-            { status: 'pending', note: 'Tạo đơn hàng mới', changedBy: actorLabel, changedAt: new Date() },
+            {
+              status: 'pending',
+              note: 'Tạo đơn hàng mới',
+              changedBy: actorLabel,
+              changedAt: new Date(),
+            },
           ],
         },
       ],

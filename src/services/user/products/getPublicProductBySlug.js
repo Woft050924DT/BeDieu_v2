@@ -3,6 +3,7 @@ import { Category } from '../../../models/Category.js'
 import { Product } from '../../../models/Product.js'
 import { AppError } from '../../../utils/appError.js'
 import { isValidObjectId } from '../../../utils/dbHelper.js'
+import { decorateProductsWithPromotions } from '../../../utils/promotionHelper.js'
 import { filterActiveCategories } from '../categories/index.js'
 
 export async function getPublicProductBySlug(slugOrId) {
@@ -30,5 +31,10 @@ export async function getPublicProductBySlug(slugOrId) {
     .limit(4)
     .lean()
 
-  return { product, related }
+  const [decoratedProduct, ...decoratedRelated] = await decorateProductsWithPromotions([
+    product,
+    ...related,
+  ])
+
+  return { product: decoratedProduct, related: decoratedRelated }
 }

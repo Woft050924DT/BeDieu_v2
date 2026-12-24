@@ -3,6 +3,7 @@ import { Category } from '../../../models/Category.js'
 import { Product } from '../../../models/Product.js'
 import { escapeRegex, getDescendantIds, isValidObjectId } from '../../../utils/dbHelper.js'
 import { buildPaginationMeta, parsePagination } from '../../../utils/pagination.js'
+import { decorateProductsWithPromotions } from '../../../utils/promotionHelper.js'
 import { LOW_STOCK_THRESHOLD } from './productHelper.js'
 
 export async function listProducts(query = {}) {
@@ -43,11 +44,12 @@ export async function listProducts(query = {}) {
   const total = await Product.countDocuments(filter)
   const pagination = buildPaginationMeta({ total, page, limit })
   const skip = (pagination.page - 1) * pagination.limit
-  const items = await Product.find(filter)
+  const rawItems = await Product.find(filter)
     .sort({ updatedAt: -1 })
     .skip(skip)
     .limit(pagination.limit)
     .lean()
 
+  const items = await decorateProductsWithPromotions(rawItems)
   return { items, pagination }
 }

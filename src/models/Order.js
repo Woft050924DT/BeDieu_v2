@@ -8,8 +8,11 @@ const orderItemSchema = new mongoose.Schema(
     variantId: { type: mongoose.Schema.Types.ObjectId, default: null },
     variantName: { type: String, default: '', trim: true },
     image: { type: String, default: '', trim: true },
+    originalPrice: { type: Number, min: 0 },
     price: { type: Number, required: true, min: 0 },
     quantity: { type: Number, required: true, min: 1 },
+    promotionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Promotion', default: null },
+    promotionName: { type: String, default: '', trim: true },
   },
   { _id: false },
 )
@@ -34,6 +37,7 @@ const orderSchema = new mongoose.Schema(
     items: { type: [orderItemSchema], required: true },
     itemSummary: { type: String, default: '', trim: true },
     subtotal: { type: Number, required: true, min: 0 },
+    discountTotal: { type: Number, default: 0, min: 0 },
     shippingFee: { type: Number, default: 0, min: 0 },
     total: { type: Number, required: true, min: 0 },
     paymentMethod: { type: String, enum: PAYMENT_METHODS, default: 'cod' },
@@ -43,6 +47,7 @@ const orderSchema = new mongoose.Schema(
     stockRestored: { type: Boolean, default: false },
     statusHistory: { type: [statusHistorySchema], default: [] },
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    idempotencyKey: { type: String, trim: true, default: undefined },
   },
   { timestamps: true },
 )
@@ -50,6 +55,14 @@ const orderSchema = new mongoose.Schema(
 orderSchema.index({ status: 1, createdAt: -1 })
 orderSchema.index({ phone: 1, createdAt: -1 })
 orderSchema.index({ createdAt: -1 })
-orderSchema.index({userId: 1, createdAt: -1})
+orderSchema.index({ userId: 1, createdAt: -1 })
+orderSchema.index({ 'items.promotionId': 1, status: 1 })
+orderSchema.index(
+  { idempotencyKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { idempotencyKey: { $type: 'string' } },
+  },
+)
 
 export const Order = mongoose.model('Order', orderSchema)
