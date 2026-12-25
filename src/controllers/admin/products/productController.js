@@ -13,8 +13,16 @@ const variantSchema = z.object({
   stock: nonNegativeInt(),
 })
 
+const SAFE_IMAGE_SRC_REGEX = /^(\/|https?:\/\/|data:image\/(jpeg|jpg|png|webp);base64,)/i
+
 const imageSchema = z.object({
-  src: z.string().trim().min(1),
+  src: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((val) => SAFE_IMAGE_SRC_REGEX.test(val), {
+      message: 'Định dạng đường dẫn hình ảnh không hợp lệ',
+    }),
   alt: optionalText(200),
 })
 

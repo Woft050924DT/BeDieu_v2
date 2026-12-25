@@ -10,8 +10,10 @@ export function slugify(text) {
     .replace(/^-+|-+$/g, '')
 }
 
-export function generateCategoryCode(name) {
+export function generateCategoryCode(name, maxLength = 52) {
   const slug = slugify(name)
   if (!slug) return 'DM'
-  return `DM-${slug.toUpperCase()}`
+  const bodyMax = Math.max(1, maxLength - 3)
+  const trimmed = slug.slice(0, bodyMax).replace(/-+$/g, '')
+  return trimmed ? `DM-${trimmed.toUpperCase()}` : 'DM'
 }

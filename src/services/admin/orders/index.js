@@ -1,6 +1,7 @@
 export { confirmOrderReturnStock } from './confirmOrderReturnStock.js'
 export { createOrder } from './createOrder.js'
 export { getOrderDetail } from './getOrderDetail.js'
+export { getOrdersRevenue } from './getOrdersRevenue.js'
 export { getOrdersSummary } from './getOrdersSummary.js'
 export { listOrders } from './listOrders.js'
 export { toggleOrderPayment } from './toggleOrderPayment.js'

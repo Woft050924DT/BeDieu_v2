@@ -20,7 +20,7 @@ export async function createCategory(payload) {
 
   const baseCode = payload.code.toUpperCase() || generateCategoryCode(payload.name)
   const slug = await ensureUniqueField(Category, 'slug', slugify(payload.name) || 'danh-muc')
-  const code = await ensureUniqueField(Category, 'code', baseCode)
+  const code = await ensureUniqueField(Category, 'code', baseCode, null, 60)
 
   return Category.create({
     name: payload.name,

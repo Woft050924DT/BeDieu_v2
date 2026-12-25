@@ -13,13 +13,25 @@ export function escapeRegex(value) {
   return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-export async function ensureUniqueField(Model, field, baseValue, excludeId = null) {
-  let candidate = baseValue
+export async function ensureUniqueField(
+  Model,
+  field,
+  baseValue,
+  excludeId = null,
+  maxLength = null,
+) {
+  const trimToLimit = (value, suffix = '') => {
+    if (!maxLength) return `${value}${suffix}`
+    const maxBase = Math.max(1, maxLength - suffix.length)
+    return `${value.slice(0, maxBase).replace(/-+$/g, '')}${suffix}`
+  }
+
+  let candidate = trimToLimit(baseValue)
   let counter = 2
   const excludeFilter = excludeId ? { _id: mongoose.trusted({ $ne: excludeId }) } : {}
 
   while (await Model.exists({ [field]: candidate, ...excludeFilter })) {
-    candidate = `${baseValue}-${counter}`
+    candidate = trimToLimit(baseValue, `-${counter}`)
     counter += 1
   }
   return candidate

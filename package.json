@@ -6,7 +6,8 @@
   "description": "Backend Node.js cho dự án Dieu",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/unit/*.test.js tests/integration/*.test.js"
   },
   "dependencies": {
     "argon2": "^0.45.2",

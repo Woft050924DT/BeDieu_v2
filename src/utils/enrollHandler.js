@@ -2,6 +2,71 @@ import { ZodError } from 'zod'
 import { isProd } from '../config/env.js'
 import { AppError } from './appError.js'
 
+const FIELD_LABELS = {
+  username: 'Tên đăng nhập',
+  password: 'Mật khẩu',
+  name: 'Tên',
+  customerName: 'Họ và tên',
+  phone: 'Số điện thoại',
+  address: 'Địa chỉ',
+  note: 'Ghi chú',
+  code: 'Mã',
+  description: 'Mô tả',
+  price: 'Giá bán',
+  stock: 'Tồn kho',
+  quantity: 'Số lượng',
+  items: 'Danh sách sản phẩm',
+  productIds: 'Danh sách sản phẩm',
+  images: 'Hình ảnh',
+  variants: 'Phân loại',
+  value: 'Mức giảm',
+  startAt: 'Thời gian bắt đầu',
+  endAt: 'Thời gian kết thúc',
+  categoryId: 'Danh mục',
+  paymentMethod: 'Phương thức thanh toán',
+}
+
+// Dịch các thông báo mặc định tiếng Anh của Zod v4 sang tiếng Việt, giữ nguyên thông báo tiếng Việt đã tùy chỉnh
+export function formatZodIssueMessage(issue) {
+  const msg = String(issue?.message || '')
+  const looksDefaultEnglish =
+    /^(Invalid|Too small|Too big|Expected|Unrecognized|Required)/i.test(msg)
+  if (msg && !looksDefaultEnglish) return msg
+
+  const lastKey = [...(issue?.path || [])].reverse().find((seg) => typeof seg === 'string')
+  const label = FIELD_LABELS[lastKey] || 'Dữ liệu'
+
+  if (issue.code === 'too_small') {
+    if (issue.origin === 'string') {
+      return issue.minimum <= 1
+        ? `Vui lòng nhập ${label.toLowerCase()}`
+        : `${label} phải có ít nhất ${issue.minimum} ký tự`
+    }
+    if (issue.origin === 'array') {
+      return `${label} phải có ít nhất ${issue.minimum} mục`
+    }
+    return `${label} phải lớn hơn hoặc bằng ${issue.minimum}`
+  }
+
+  if (issue.code === 'too_big') {
+    if (issue.origin === 'string') {
+      return `${label} không được vượt quá ${issue.maximum} ký tự`
+    }
+    if (issue.origin === 'array') {
+      return `${label} không được vượt quá ${issue.maximum} mục`
+    }
+    return `${label} không được lớn hơn ${issue.maximum}`
+  }
+
+  if (issue.code === 'invalid_type') {
+    if (issue.expected === 'int') return `${label} phải là số nguyên hợp lệ`
+    if (issue.expected === 'number') return `${label} phải là số hợp lệ`
+    return `${label} không đúng định dạng`
+  }
+
+  return `${label} không hợp lệ`
+}
+
 export function notFound(req, res) {
   res.status(404).json({ message: 'Không tìm thấy API' })
 }
@@ -11,12 +76,15 @@ export function errorHandler(err, req, res, next) {
 
   if (err instanceof ZodError) {
     const errors = {}
+    let firstMessage = 'Dữ liệu không hợp lệ'
     for (const issue of err.issues) {
       const key = issue.path.join('.') || '_'
-      ;(errors[key] ||= []).push(issue.message)
+      const localized = formatZodIssueMessage(issue)
+      if (firstMessage === 'Dữ liệu không hợp lệ') firstMessage = localized
+      ;(errors[key] ||= []).push(localized)
     }
     return res.status(400).json({
-      message: err.issues[0]?.message || 'Dữ liệu không hợp lệ',
+      message: firstMessage,
       errors,
     })
   }
@@ -34,6 +102,13 @@ export function errorHandler(err, req, res, next) {
 
   if (err.name === 'CastError') {
     return res.status(400).json({ message: 'Mã định danh không hợp lệ' })
+  }
+
+  if (err.name === 'ValidationError') {
+    const firstErr = Object.values(err.errors || {})[0]
+    return res.status(400).json({
+      message: firstErr?.message ? 'Dữ liệu vượt quá giới hạn hoặc không hợp lệ' : 'Dữ liệu không hợp lệ',
+    })
   }
 
   if (err.code === 11000) {

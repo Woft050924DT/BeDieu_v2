@@ -14,6 +14,7 @@ export async function quotePublicProducts(rawItems) {
     originalPrice: e.snapshot.originalPrice,
     price: e.snapshot.price,
     quantity: e.snapshot.quantity,
+    stock: e.stock,
     promotionId: e.snapshot.promotionId,
     promotionName: e.snapshot.promotionName,
   }))

@@ -3,6 +3,7 @@ import {
   confirmOrderReturnStock,
   createOrder,
   getOrderDetail,
+  getOrdersRevenue,
   getOrdersSummary,
   listOrders,
   toggleOrderPayment,
@@ -15,6 +16,7 @@ router.use(requireAuth, requireStaffOrAdmin)
 
 router.get('/', listOrders)
 router.get('/summary', getOrdersSummary)
+router.get('/revenue', getOrdersRevenue)
 router.get('/:id', getOrderDetail)
 router.post('/', createOrder)
 router.patch('/:id/status', updateOrderStatus)

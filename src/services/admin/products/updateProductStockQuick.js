@@ -11,6 +11,12 @@ export async function updateProductStockQuick(id, payload) {
     if (!payload.variants?.length) {
       throw new AppError(400, 'Vui lòng gửi danh sách tồn kho theo từng phân loại')
     }
+    const existingIds = new Set(target.variants.map((v) => String(v._id)))
+    for (const item of payload.variants) {
+      if (!existingIds.has(item.id)) {
+        throw new AppError(400, 'Danh sách phân loại có mã định danh không khớp với sản phẩm')
+      }
+    }
     const stockById = new Map(payload.variants.map((v) => [v.id, v.stock]))
     for (const variant of target.variants) {
       const key = String(variant._id)

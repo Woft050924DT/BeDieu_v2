@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose'
 
 const userSchema = new mongoose.Schema(
   {
@@ -13,11 +13,12 @@ const userSchema = new mongoose.Schema(
     name: { type: String, trim: true },
     role: {
       type: String,
-      enum: ["customer", "staff", "admin"],
-      default: "customer",
+      enum: ['customer', 'staff', 'admin'],
+      default: 'customer',
     },
   },
   { timestamps: true },
-);
+)
 
-export const User = mongoose.model("User", userSchema);
+export const User = mongoose.model('User', userSchema)
+

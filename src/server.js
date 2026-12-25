@@ -7,9 +7,12 @@ import { errorHandler, notFound } from './utils/enrollHandler.js'
 
 const app = express()
 app.disable('x-powered-by')
-app.set('trust proxy', 1)
+app.set('trust proxy', env.TRUST_PROXY ? 1 : false)
 
 app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
   res.setHeader('Access-Control-Allow-Origin', env.FRONTEND_ORIGIN)
   res.setHeader('Access-Control-Allow-Credentials', 'true')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
@@ -29,23 +32,33 @@ app.use('/api', apiRoutes)
 app.use(notFound)
 app.use(errorHandler)
 
-const server = app.listen(env.PORT, async () => {
+let server = null
+
+async function start() {
   try {
     await connectDB()
-    console.log(`BeDieu đang chạy tại http://localhost:${env.PORT}`)
+    server = app.listen(env.PORT, () => {
+      console.log(`BeDieu đang chạy tại http://localhost:${env.PORT}`)
+    })
   } catch (error) {
     console.error('Không thể khởi động BeDieu:', error.message)
-    process.exitCode = 1
-    server.close()
+    process.exit(1)
   }
-})
+}
 
 async function shutdown() {
-  server.close(async () => {
+  if (server) {
+    server.close(async () => {
+      await disconnectDB()
+      process.exit(0)
+    })
+  } else {
     await disconnectDB()
     process.exit(0)
-  })
+  }
 }
 
 process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
+
+start()

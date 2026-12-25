@@ -1,6 +1,7 @@
 import { Product } from '../../../models/Product.js'
 import { AppError } from '../../../utils/appError.js'
 import { assertObjectId, ensureUniqueField } from '../../../utils/dbHelper.js'
+import { assertProductCompatibleWithActivePromotions } from '../../../utils/promotionHelper.js'
 import { slugify } from '../../../utils/slug.js'
 import { assertCategoryExists, assertProductRules, buildProductFields } from './productHelper.js'
 
@@ -12,7 +13,10 @@ export async function updateProduct(id, payload) {
   await assertCategoryExists(payload.categoryId)
   assertProductRules(payload)
 
-  Object.assign(target, buildProductFields(payload))
+  const nextFields = buildProductFields(payload)
+  await assertProductCompatibleWithActivePromotions(id, nextFields)
+
+  Object.assign(target, nextFields)
   target.slug = await ensureUniqueField(Product, 'slug', slugify(payload.name) || 'san-pham', id)
   await target.save()
   return target

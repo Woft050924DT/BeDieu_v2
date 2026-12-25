@@ -7,7 +7,7 @@ export async function listCustomers(query = {}) {
   const { page, limit } = parsePagination(query, { defaultLimit: 10, maxLimit: 100 })
   const keyword = String(search).trim()
 
-  const pipeline = [
+  const basePipeline = [
     { $sort: { createdAt: -1 } },
     {
       $group: {
@@ -22,8 +22,15 @@ export async function listCustomers(query = {}) {
         cancelledOrders: {
           $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] },
         },
+        // Đồng bộ công thức với Dashboard: chỉ tính đơn hoàn thành đã thanh toán
         totalSpent: {
-          $sum: { $cond: [{ $eq: ['$status', 'completed'] }, '$total', 0] },
+          $sum: {
+            $cond: [
+              { $and: [{ $eq: ['$status', 'completed'] }, { $eq: ['$paymentStatus', 'paid'] }] },
+              '$total',
+              0,
+            ],
+          },
         },
         lastOrderAt: { $first: '$createdAt' },
       },
@@ -32,7 +39,7 @@ export async function listCustomers(query = {}) {
 
   if (keyword) {
     const rx = { $regex: escapeRegex(keyword), $options: 'i' }
-    pipeline.push({
+    basePipeline.push({
       $match: {
         $or: [{ customerName: rx }, { phone: rx }, { address: rx }],
       },
@@ -46,12 +53,20 @@ export async function listCustomers(query = {}) {
         ? { totalOrders: -1, lastOrderAt: -1 }
         : { lastOrderAt: -1 }
 
-  pipeline.push({ $sort: sortStage })
+  const countRows = await Order.aggregate([...basePipeline, { $count: 'total' }])
+  const total = countRows[0]?.total || 0
+  const pagination = buildPaginationMeta({ total, page, limit })
+  const skip = (pagination.page - 1) * pagination.limit
 
-  const allCustomers = await Order.aggregate(pipeline)
-  const pagination = buildPaginationMeta({ total: allCustomers.length, page, limit })
-  const start = (pagination.page - 1) * pagination.limit
-  const items = allCustomers.slice(start, start + pagination.limit)
+  const items =
+    total > 0
+      ? await Order.aggregate([
+          ...basePipeline,
+          { $sort: sortStage },
+          { $skip: skip },
+          { $limit: pagination.limit },
+        ])
+      : []
 
   return { items, pagination }
 }

@@ -10,7 +10,12 @@ export async function toggleOrderPayment(id, paymentStatus, actorLabel = 'Admin'
     throw new AppError(400, 'Không thể xác nhận thanh toán cho đơn hàng đã hủy')
   }
 
-  order.paymentStatus = paymentStatus || (order.paymentStatus === 'paid' ? 'unpaid' : 'paid')
+  const nextPaymentStatus = paymentStatus || (order.paymentStatus === 'paid' ? 'unpaid' : 'paid')
+  if (order.status === 'completed' && nextPaymentStatus === 'unpaid') {
+    throw new AppError(400, 'Không thể chuyển đơn hàng đã hoàn thành về trạng thái Chưa thu')
+  }
+
+  order.paymentStatus = nextPaymentStatus
   const note =
     order.paymentStatus === 'paid'
       ? 'Xác nhận đã thanh toán'

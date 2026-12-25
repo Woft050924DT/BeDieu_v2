@@ -15,6 +15,7 @@ export const env = {
   MONGODB_URI: process.env.MONGODB_URI,
   JWT_ACCESS_SECRET: jwtSecret,
   FRONTEND_ORIGIN: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
+  TRUST_PROXY: process.env.TRUST_PROXY === 'true' || process.env.TRUST_PROXY === '1',
 }
 
 export const isProd = process.env.NODE_ENV === 'production'

@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose'
 
 const categorySchema = new mongoose.Schema(
   {
@@ -18,18 +18,19 @@ const categorySchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
-    note: { type: String, default: "", trim: true, maxlength: 500 },
+    note: { type: String, default: '', trim: true, maxlength: 500 },
     parentId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Category",
+      ref: 'Category',
       default: null,
     },
     sortOrder: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true },
-);
+)
 
-categorySchema.index({ parentId: 1, sortOrder: 1 });
+categorySchema.index({ parentId: 1, sortOrder: 1 })
 
-export const Category = mongoose.model("Category", categorySchema);
+export const Category = mongoose.model('Category', categorySchema)
+

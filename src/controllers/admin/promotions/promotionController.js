@@ -4,6 +4,8 @@ import * as promotionService from '../../../services/admin/promotions/index.js'
 import { sendSuccess } from '../../../utils/formatter.js'
 import { flag, optionalText, requiredText } from '../../../utils/zod.js'
 
+const MAX_PROMOTION_PRODUCTS = 200
+
 const promotionSchema = z.object({
   name: requiredText(120),
   description: optionalText(500),
@@ -12,13 +14,13 @@ const promotionSchema = z.object({
   startAt: requiredText(64),
   endAt: requiredText(64),
   isActive: flag(true),
-  productIds: z.array(requiredText(64)).min(1),
+  productIds: z.array(requiredText(64)).min(1).max(MAX_PROMOTION_PRODUCTS),
 })
 
 const previewSchema = z.object({
   type: z.enum(PROMOTION_TYPES),
   value: z.number().int().min(1),
-  productIds: z.array(requiredText(64)).default([]),
+  productIds: z.array(requiredText(64)).max(MAX_PROMOTION_PRODUCTS).default([]),
 })
 
 export async function listPromotions(req, res) {

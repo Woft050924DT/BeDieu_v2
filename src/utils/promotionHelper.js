@@ -13,7 +13,7 @@ const EMPTY_STATS = {
   revenueTotal: 0,
 }
 
-// Công thức khớp 100% FE: trần giảm 50%, làm tròn LÊN tới hàng nghìn
+// Công thức khớp 100% FE: trần giảm 50% cho cả % và fixed, làm tròn LÊN tới hàng nghìn, không bao giờ về 0đ
 export function calcSalePrice(basePrice, promotion) {
   const price = Math.max(0, Number(basePrice) || 0)
   if (price <= 0 || !promotion) return price
@@ -25,13 +25,14 @@ export function calcSalePrice(basePrice, promotion) {
   if (promotion.type === 'percent') {
     raw = (price * (100 - Math.min(MAX_DISCOUNT_PERCENT, value))) / 100
   } else if (promotion.type === 'fixed') {
-    raw = Math.max(0, price - value)
+    const maxDiscount = Math.floor((price * MAX_DISCOUNT_PERCENT) / 100)
+    raw = price - Math.min(value, maxDiscount)
   } else {
     return price
   }
 
   const rounded = Math.ceil(raw / PRICE_ROUNDING) * PRICE_ROUNDING
-  return rounded >= price ? price : rounded
+  return rounded <= 0 || rounded >= price ? price : rounded
 }
 
 export function getMinPositivePrice(product) {
@@ -203,10 +204,42 @@ export function withPromotionStats(promo, statsMap) {
   }
 }
 
+// Kiểm tra sản phẩm sau khi cập nhật giá có còn tương thích với các CT giảm giá đang/sắp chạy không
+export async function assertProductCompatibleWithActivePromotions(productId, productDraft) {
+  const promos = await findRelevantPromotionsForProduct(productId)
+  if (!promos.length) return
+
+  const minPrice = getMinPositivePrice(productDraft)
+  if (minPrice <= 0) {
+    throw new AppError(
+      400,
+      `Sản phẩm đang thuộc chương trình giảm giá "${promos[0].name}", không thể đổi sang giá Liên hệ (0đ)`,
+    )
+  }
+
+  for (const promo of promos) {
+    if (promo.type === 'fixed') {
+      const maxAllowed = Math.floor((minPrice * MAX_DISCOUNT_PERCENT) / 100)
+      if (promo.value > maxAllowed) {
+        throw new AppError(
+          400,
+          `Giá thấp nhất mới không tương thích với chương trình "${promo.name}" (số tiền giảm vượt quá ${MAX_DISCOUNT_PERCENT}% giá thấp nhất)`,
+        )
+      }
+    }
+    if (calcSalePrice(minPrice, promo) >= minPrice) {
+      throw new AppError(
+        400,
+        `Giá mới làm chương trình "${promo.name}" không còn hiệu lực giảm giá sau khi làm tròn hàng nghìn`,
+      )
+    }
+  }
+}
+
 // Validate toàn bộ quy tắc nghiệp vụ + chống trùng lịch giữa các chương trình đang bật
 export async function validatePromotionRules(
   payload,
-  { excludeId = null, requireFutureEnd = false } = {},
+  { excludeId = null, requireFutureEnd = false, session = null } = {},
 ) {
   const startAt = new Date(payload.startAt)
   const endAt = new Date(payload.endAt)
@@ -234,11 +267,13 @@ export async function validatePromotionRules(
     }
   }
 
-  const products = await Product.find({
+  const productQuery = Product.find({
     _id: mongoose.trusted({ $in: uniqueProductIds }),
   })
     .select('_id name price variants')
     .lean()
+  if (session) productQuery.session(session)
+  const products = await productQuery
 
   if (products.length !== uniqueProductIds.length) {
     throw new AppError(404, 'Một số sản phẩm được chọn không còn tồn tại')
@@ -277,7 +312,9 @@ export async function validatePromotionRules(
     if (excludeId) {
       overlapFilter._id = mongoose.trusted({ $ne: excludeId })
     }
-    const conflict = await Promotion.findOne(overlapFilter).select('name productIds').lean()
+    const conflictQuery = Promotion.findOne(overlapFilter).select('name productIds').lean()
+    if (session) conflictQuery.session(session)
+    const conflict = await conflictQuery
     if (conflict) {
       const conflictSet = new Set(conflict.productIds.map(String))
       const overlappedProduct = products.find((p) => conflictSet.has(String(p._id)))

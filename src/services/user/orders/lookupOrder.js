@@ -1,6 +1,7 @@
 import { Order } from '../../../models/Order.js'
 import { AppError } from '../../../utils/appError.js'
 import { normalizePhone } from '../../../utils/zod.js'
+import { toPublicOrder } from './orderPublicHelper.js'
 
 export async function lookupOrder({ code, phone }) {
   const cleanCode = String(code || '').trim().replace(/^#/, '').toUpperCase()
@@ -15,5 +16,5 @@ export async function lookupOrder({ code, phone }) {
     throw new AppError(404, 'Không tìm thấy đơn hàng khớp với mã đơn và số điện thoại này')
   }
 
-  return order
+  return toPublicOrder(order)
 }

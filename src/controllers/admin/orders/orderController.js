@@ -34,6 +34,11 @@ export async function getOrdersSummary(req, res) {
   return sendSuccess(res, { data: summary })
 }
 
+export async function getOrdersRevenue(req, res) {
+  const revenue = await orderService.getOrdersRevenue(req.query.range)
+  return sendSuccess(res, { data: revenue })
+}
+
 export async function getOrderDetail(req, res) {
   const order = await orderService.getOrderDetail(req.params.id)
   return sendSuccess(res, { data: order })

@@ -2,26 +2,47 @@ import mongoose from 'mongoose'
 import { DEFAULT_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '../../../constants/order.js'
 import { Order } from '../../../models/Order.js'
 import { AppError } from '../../../utils/appError.js'
+import { sha256 } from '../../../utils/token.js'
 import {
   buildItemSummary,
   generateOrderCode,
   loadActiveCategoryIdSet,
+  mergeOrderItems,
   prepareOrderEntries,
 } from '../../admin/orders/orderHelper.js'
 import { reserveStock } from '../../admin/orders/orderStockHelper.js'
+import { toPublicOrder } from './orderPublicHelper.js'
 
-function assertMatchingReplay(existingOrder, payload) {
-  if (existingOrder.phone !== payload.phone) {
+function buildOrderPayloadHash(payload) {
+  const merged = mergeOrderItems(payload.items)
+  return sha256(
+    JSON.stringify({
+      phone: payload.phone,
+      address: payload.address,
+      paymentMethod: payload.paymentMethod,
+      items: merged,
+    }),
+  )
+}
+
+function assertMatchingReplay(existingOrder, payload, payloadHash) {
+  const mismatched = existingOrder.payloadHash
+    ? existingOrder.payloadHash !== payloadHash
+    : existingOrder.phone !== payload.phone
+
+  if (mismatched) {
     throw new AppError(409, 'Khóa chống trùng lặp đã được sử dụng cho đơn hàng khác')
   }
-  return existingOrder
+  return toPublicOrder(existingOrder)
 }
 
 export async function createPublicOrder(payload, userId = null, idempotencyKey = undefined) {
+  const payloadHash = idempotencyKey ? buildOrderPayloadHash(payload) : undefined
+
   if (idempotencyKey) {
     const existing = await Order.findOne({ idempotencyKey }).lean()
     if (existing) {
-      return { order: assertMatchingReplay(existing, payload), replayed: true }
+      return { order: assertMatchingReplay(existing, payload, payloadHash), replayed: true }
     }
   }
 
@@ -63,7 +84,7 @@ export async function createPublicOrder(payload, userId = null, idempotencyKey =
           {
             code,
             userId: userId || null,
-            ...(idempotencyKey ? { idempotencyKey } : {}),
+            ...(idempotencyKey ? { idempotencyKey, payloadHash } : {}),
             customerName: payload.customerName,
             phone: payload.phone,
             address: payload.address,
@@ -95,11 +116,11 @@ export async function createPublicOrder(payload, userId = null, idempotencyKey =
     if (idempotencyKey && error?.code === 11000 && error?.keyPattern?.idempotencyKey) {
       const existing = await Order.findOne({ idempotencyKey }).lean()
       if (existing) {
-        return { order: assertMatchingReplay(existing, payload), replayed: true }
+        return { order: assertMatchingReplay(existing, payload, payloadHash), replayed: true }
       }
     }
     throw error
   }
 
-  return { order: createdOrder, replayed: false }
+  return { order: toPublicOrder(createdOrder), replayed: false }
 }

@@ -27,6 +27,14 @@ export async function assertCategoryExists(categoryId) {
   }
 }
 
+export function computeProductMinPrice({ price = 0, variants = [] } = {}) {
+  if (variants.length > 0) {
+    const positivePrices = variants.map((v) => Math.max(0, Number(v.price) || 0)).filter((p) => p > 0)
+    return positivePrices.length ? Math.min(...positivePrices) : 0
+  }
+  return Math.max(0, Number(price) || 0)
+}
+
 export function buildProductFields(payload) {
   const images = payload.images.map((img) => ({ src: img.src, alt: img.alt || payload.name }))
   const variants = payload.hasVariants
@@ -39,10 +47,13 @@ export function buildProductFields(payload) {
       }))
     : []
 
+  const price = payload.hasVariants ? 0 : payload.price
+
   return {
     name: payload.name,
     categoryId: payload.categoryId,
-    price: payload.hasVariants ? 0 : payload.price,
+    price,
+    minPrice: computeProductMinPrice({ price, variants }),
     stock: payload.hasVariants ? 0 : payload.stock,
     variants,
     images,

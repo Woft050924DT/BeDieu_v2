@@ -36,7 +36,7 @@ export async function updateCategory(id, payload) {
   target.parentId = parentId
   target.isActive = payload.isActive
   target.slug = await ensureUniqueField(Category, 'slug', slugify(payload.name) || 'danh-muc', id)
-  target.code = await ensureUniqueField(Category, 'code', baseCode, id)
+  target.code = await ensureUniqueField(Category, 'code', baseCode, id, 60)
   await target.save()
 
   return target

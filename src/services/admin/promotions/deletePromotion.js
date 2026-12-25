@@ -11,7 +11,7 @@ export async function deletePromotion(id) {
   const usedInOrders = await Order.exists({ 'items.promotionId': target._id })
   if (usedInOrders) {
     throw new AppError(
-      400,
+      409,
       `Không thể xóa "${target.name}" vì đã phát sinh đơn hàng. Vui lòng tắt chương trình thay vì xóa.`,
     )
   }

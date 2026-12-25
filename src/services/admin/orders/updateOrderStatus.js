@@ -59,6 +59,17 @@ export async function updateOrderStatus(id, { status: nextStatus, note = '' }, a
       throw new AppError(400, 'Bước chuyển trạng thái đơn hàng không hợp lệ')
     }
 
+    if (
+      nextStatus === 'completed' &&
+      order.paymentMethod === 'bank' &&
+      order.paymentStatus !== 'paid'
+    ) {
+      throw new AppError(
+        400,
+        'Đơn chuyển khoản chưa được xác nhận thanh toán. Vui lòng xác nhận thanh toán trước khi hoàn thành đơn.',
+      )
+    }
+
     order.status = nextStatus
     if (nextStatus === 'completed' && order.paymentMethod === 'cod' && order.paymentStatus === 'unpaid') {
       order.paymentStatus = 'paid'

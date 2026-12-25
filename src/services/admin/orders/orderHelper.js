@@ -70,11 +70,12 @@ function buildOrderEntry(product, variant, quantity, promo) {
   }
 
   const salePrice = promo ? calcSalePrice(originalPrice, promo) : originalPrice
-  const hasDiscount = Boolean(promo) && salePrice < originalPrice
+  const hasDiscount = Boolean(promo) && salePrice > 0 && salePrice < originalPrice
 
   return {
     productId: product._id,
     variantId: variant ? variant._id : null,
+    stock: variant ? Math.max(0, Number(variant.stock) || 0) : Math.max(0, Number(product.stock) || 0),
     snapshot: {
       productId: product._id,
       productName: product.name,
@@ -139,6 +140,12 @@ export async function prepareOrderEntries(
       }
       entries.push(buildOrderEntry(product, variant, rawItem.quantity, promo))
     } else {
+      if (rawItem.variantId) {
+        throw new AppError(
+          400,
+          `Sản phẩm "${product.name}" không có phân loại, vui lòng cập nhật lại giỏ hàng`,
+        )
+      }
       entries.push(buildOrderEntry(product, null, rawItem.quantity, promo))
     }
   }

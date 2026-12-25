@@ -33,3 +33,15 @@ export const orderLookupLimiter = createLimiter({
   limit: 10,
   message: 'Bạn đã tra cứu đơn hàng quá nhiều lần. Vui lòng thử lại sau 15 phút.',
 })
+
+export const refreshLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  message: 'Bạn đã làm mới phiên quá nhiều lần. Vui lòng thử lại sau ít phút.',
+})
+
+export const quoteLimiter = createLimiter({
+  windowMs: 5 * 60 * 1000,
+  limit: 60,
+  message: 'Bạn đã kiểm tra giá quá nhanh. Vui lòng thử lại sau giây lát.',
+})

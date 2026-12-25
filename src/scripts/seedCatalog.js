@@ -239,7 +239,7 @@ const GROUP_TEMPLATES = {
   },
   bat: {
     categoryKeys: ['bat-men-ran', 'bat-gom-bt', 'bat-boc-dong', 'bat'],
-    images: [{ src: '/images/products/dieu-bat.jpg', alt: 'Điếu bát gốm sứ thủ công' }],
+    images: [{ src: '/Điếu đồng nâu.png', alt: 'Điếu bát gốm sứ thủ công' }],
     material: 'Gốm sứ Bát Tràng, đồng và xe điếu trúc',
     basePrice: 380000,
     names: [
@@ -268,7 +268,7 @@ const GROUP_TEMPLATES = {
   },
   coi: {
     categoryKeys: ['coi-go', 'coi-da', 'coi'],
-    images: [{ src: '/images/products/dieu-coi.jpg', alt: 'Điếu cối thủ công' }],
+    images: [{ src: '/Điếu đồng đen.png', alt: 'Điếu cối thủ công' }],
     material: 'Gỗ tự nhiên kết hợp da bò và đồng',
     basePrice: 460000,
     names: [
@@ -295,7 +295,7 @@ const GROUP_TEMPLATES = {
   },
   go: {
     categoryKeys: ['go-huong', 'go-trac', 'go-cam', 'go'],
-    images: [{ src: '/images/products/dieu-go.jpg', alt: 'Điếu gỗ chạm khắc' }],
+    images: [{ src: '/Điều đồng vàng.png', alt: 'Điếu gỗ chạm khắc' }],
     material: 'Gỗ quý tự nhiên nguyên khối',
     basePrice: 550000,
     names: [
@@ -324,7 +324,7 @@ const GROUP_TEMPLATES = {
   },
   nua: {
     categoryKeys: ['nua-th', 'nua-tb', 'nua-may', 'nua'],
-    images: [{ src: '/images/products/dieu-nua.jpg', alt: 'Điếu nứa tự nhiên' }],
+    images: [{ src: '/Điếu đồng cafe.png', alt: 'Điếu nứa tự nhiên' }],
     material: 'Nứa rừng già tự nhiên và mây đan',
     basePrice: 170000,
     names: [
@@ -414,11 +414,19 @@ async function seed() {
         else stock = 8 + ((globalIndex * 3) % 30)
       }
 
+      const positiveVariantPrices = variants.map((v) => v.price).filter((p) => p > 0)
+      const minPrice = hasVariants
+        ? positiveVariantPrices.length
+          ? Math.min(...positiveVariantPrices)
+          : 0
+        : basePrice
+
       productDocs.push({
         name,
         slug: `${slugify(name)}-${globalIndex}`,
         categoryId,
         price: hasVariants ? 0 : basePrice,
+        minPrice,
         stock: hasVariants ? 0 : stock,
         variants,
         images: group.images,

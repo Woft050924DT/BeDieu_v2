@@ -48,6 +48,7 @@ const orderSchema = new mongoose.Schema(
     statusHistory: { type: [statusHistorySchema], default: [] },
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     idempotencyKey: { type: String, trim: true, default: undefined },
+    payloadHash: { type: String, trim: true, default: undefined },
   },
   { timestamps: true },
 )
