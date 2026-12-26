@@ -16,6 +16,17 @@ export async function updateProduct(id, payload) {
   const nextFields = buildProductFields(payload)
   await assertProductCompatibleWithActivePromotions(id, nextFields)
 
+  // Bảo toàn giá vốn bình quân (avgCost) của các phân loại cũ khi sửa thông tin sản phẩm
+  if (nextFields.variants.length > 0 && target.variants.length > 0) {
+    const prevAvgCostById = new Map(
+      target.variants.map((v) => [String(v._id), Math.max(0, Number(v.avgCost) || 0)]),
+    )
+    nextFields.variants = nextFields.variants.map((v) => ({
+      ...v,
+      avgCost: v._id ? prevAvgCostById.get(String(v._id)) || 0 : 0,
+    }))
+  }
+
   Object.assign(target, nextFields)
   target.slug = await ensureUniqueField(Product, 'slug', slugify(payload.name) || 'san-pham', id)
   await target.save()

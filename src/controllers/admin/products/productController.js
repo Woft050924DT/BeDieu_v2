@@ -43,7 +43,17 @@ const productSchema = z.object({
 
 const quickStockSchema = z.object({
   stock: nonNegativeInt().optional(),
-  variants: z.array(z.object({ id: requiredText(64), stock: nonNegativeInt() })).optional(),
+  avgCost: nonNegativeInt().optional(),
+  reason: optionalText(500),
+  variants: z
+    .array(
+      z.object({
+        id: requiredText(64),
+        stock: nonNegativeInt(),
+        avgCost: nonNegativeInt().optional(),
+      }),
+    )
+    .optional(),
 })
 
 const toggleStatusSchema = z.object({
@@ -62,7 +72,8 @@ export async function getProductDetail(req, res) {
 
 export async function createProduct(req, res) {
   const payload = productSchema.parse(req.body)
-  const created = await productService.createProduct(payload)
+  const actor = req.user?.name || 'Admin'
+  const created = await productService.createProduct(payload, actor)
   return sendSuccess(res, {
     status: 201,
     message: `Đã thêm sản phẩm "${created.name}"`,
@@ -81,9 +92,17 @@ export async function updateProduct(req, res) {
 
 export async function updateProductStockQuick(req, res) {
   const payload = quickStockSchema.parse(req.body)
-  const updated = await productService.updateProductStockQuick(req.params.id, payload)
+  const actor = req.user?.name || 'Admin'
+  const { product: updated, changedCount } = await productService.updateProductStockQuick(
+    req.params.id,
+    payload,
+    actor,
+  )
   return sendSuccess(res, {
-    message: `Đã cập nhật tồn kho cho "${updated.name}"`,
+    message:
+      changedCount > 0
+        ? `Đã điều chỉnh kiểm kê tồn kho cho "${updated.name}"`
+        : `Đã cập nhật thông tin kho cho "${updated.name}"`,
     data: updated,
   })
 }

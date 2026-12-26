@@ -86,6 +86,9 @@ function buildOrderEntry(product, variant, quantity, promo) {
         : product.images[0]?.src || '',
       originalPrice,
       price: hasDiscount ? salePrice : originalPrice,
+      unitCost: variant
+        ? Math.max(0, Number(variant.avgCost) || 0)
+        : Math.max(0, Number(product.avgCost) || 0),
       quantity,
       promotionId: hasDiscount ? promo._id : null,
       promotionName: hasDiscount ? promo.name : '',

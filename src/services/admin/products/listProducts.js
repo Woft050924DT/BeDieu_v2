@@ -6,6 +6,34 @@ import { buildPaginationMeta, parsePagination } from '../../../utils/pagination.
 import { decorateProductsWithPromotions } from '../../../utils/promotionHelper.js'
 import { LOW_STOCK_THRESHOLD } from './productHelper.js'
 
+export function buildStockFilter(stock) {
+  if (stock === 'low') {
+    return [
+      {
+        'variants.0': mongoose.trusted({ $exists: true }),
+        'variants.stock': mongoose.trusted({ $lte: LOW_STOCK_THRESHOLD }),
+      },
+      {
+        'variants.0': mongoose.trusted({ $exists: false }),
+        stock: mongoose.trusted({ $lte: LOW_STOCK_THRESHOLD }),
+      },
+    ]
+  }
+  if (stock === 'out') {
+    return [
+      {
+        'variants.0': mongoose.trusted({ $exists: true }),
+        'variants.stock': mongoose.trusted({ $eq: 0 }),
+      },
+      {
+        'variants.0': mongoose.trusted({ $exists: false }),
+        stock: mongoose.trusted({ $eq: 0 }),
+      },
+    ]
+  }
+  return null
+}
+
 export async function listProducts(query = {}) {
   const { search = '', categoryId = '', status = 'all', stock = 'all' } = query
   const { page, limit } = parsePagination(query, { defaultLimit: 10, maxLimit: 100 })
@@ -20,16 +48,10 @@ export async function listProducts(query = {}) {
   if (status === 'active' || status === 'hidden') {
     filter.status = status
   }
-  if (stock === 'low') {
-    filter.$or = mongoose.trusted([
-      { 'variants.0': { $exists: true }, 'variants.stock': { $lte: LOW_STOCK_THRESHOLD } },
-      { 'variants.0': { $exists: false }, stock: { $lte: LOW_STOCK_THRESHOLD } },
-    ])
-  } else if (stock === 'out') {
-    filter.$or = mongoose.trusted([
-      { 'variants.0': { $exists: true }, 'variants.stock': 0 },
-      { 'variants.0': { $exists: false }, stock: 0 },
-    ])
+
+  const stockOr = buildStockFilter(stock)
+  if (stockOr) {
+    filter.$or = stockOr
   }
 
   if (catId) {

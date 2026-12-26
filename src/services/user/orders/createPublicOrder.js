@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 import { DEFAULT_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '../../../constants/order.js'
 import { Order } from '../../../models/Order.js'
 import { AppError } from '../../../utils/appError.js'
+import { computeOrderCostAndProfit } from '../../../utils/costHelper.js'
 import { sha256 } from '../../../utils/token.js'
 import {
   buildItemSummary,
@@ -70,18 +71,26 @@ export async function createPublicOrder(payload, userId = null, idempotencyKey =
         )
       }
 
+      const orderId = new mongoose.Types.ObjectId()
+      const code = await generateOrderCode(session)
+
       for (const entry of entries) {
-        await reserveStock(entry, session)
+        await reserveStock(entry, session, { orderId, orderCode: code, actorName: 'Khách hàng' })
       }
+
+      const { costTotal, grossProfit, hasMissingCost } = computeOrderCostAndProfit(
+        snapshots,
+        payableSubtotal,
+      )
 
       // Phí ship và trạng thái thanh toán luôn do BE tự quyết định, không tin dữ liệu từ client
       const shippingFee = payableSubtotal >= FREE_SHIPPING_THRESHOLD ? 0 : DEFAULT_SHIPPING_FEE
       const total = payableSubtotal + shippingFee
-      const code = await generateOrderCode(session)
 
       const [created] = await Order.create(
         [
           {
+            _id: orderId,
             code,
             userId: userId || null,
             ...(idempotencyKey ? { idempotencyKey, payloadHash } : {}),
@@ -95,6 +104,9 @@ export async function createPublicOrder(payload, userId = null, idempotencyKey =
             discountTotal,
             shippingFee,
             total,
+            costTotal,
+            grossProfit,
+            hasMissingCost,
             paymentMethod: payload.paymentMethod,
             paymentStatus: 'unpaid',
             status: 'pending',

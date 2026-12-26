@@ -89,11 +89,19 @@ export async function listPublicProducts(query = {}) {
       },
       { $skip: skip },
       { $limit: pagination.limit },
-      { $project: { hasOrders: 0, effectivePrice: 0, isContactPrice: 0 } },
+      {
+        $project: {
+          hasOrders: 0,
+          avgCost: 0,
+          'variants.avgCost': 0,
+          effectivePrice: 0,
+          isContactPrice: 0,
+        },
+      },
     ])
   } else {
     rawItems = await Product.find(filter)
-      .select('-hasOrders')
+      .select('-hasOrders -avgCost -variants.avgCost')
       .sort({ updatedAt: -1 })
       .skip(skip)
       .limit(pagination.limit)

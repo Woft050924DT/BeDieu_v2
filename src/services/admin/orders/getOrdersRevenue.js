@@ -42,13 +42,14 @@ async function aggregatePaidCompleted(fromDate, toDate) {
     {
       $project: {
         total: 1,
+        grossProfit: 1,
         createdAt: 1,
       },
     },
   ])
 }
 
-export async function getOrdersRevenue(range = '7d') {
+export async function getOrdersRevenue(range = '7d', { includeCost = false } = {}) {
   const safeRange = ['7d', '30d', '12m'].includes(range) ? range : '7d'
   const { year, month, day } = getVnDateParts(new Date())
   const endExclusive = startOfVnDayUtc(year, month, day + 1)
@@ -71,6 +72,7 @@ export async function getOrdersRevenue(range = '7d') {
         startMs: bStart.getTime(),
         endMs: bEnd.getTime(),
         revenue: 0,
+        profit: 0,
         orders: 0,
       })
     }
@@ -86,6 +88,7 @@ export async function getOrdersRevenue(range = '7d') {
         startMs: bStart.getTime(),
         endMs: bEnd.getTime(),
         revenue: 0,
+        profit: 0,
         orders: 0,
       })
     }
@@ -102,6 +105,7 @@ export async function getOrdersRevenue(range = '7d') {
         startMs: bStart.getTime(),
         endMs: bEnd.getTime(),
         revenue: 0,
+        profit: 0,
         orders: 0,
       })
     }
@@ -111,18 +115,22 @@ export async function getOrdersRevenue(range = '7d') {
   const currentStartMs = currentStart.getTime()
   let currentTotal = 0
   let previousTotal = 0
+  let currentProfit = 0
 
   for (const ord of allOrders) {
     const ts = new Date(ord.createdAt).getTime()
     const amount = Number(ord.total) || 0
+    const profit = Number(ord.grossProfit) || 0
     if (ts < currentStartMs) {
       previousTotal += amount
       continue
     }
     currentTotal += amount
+    currentProfit += profit
     const bucket = buckets.find((b) => ts >= b.startMs && ts < b.endMs)
     if (bucket) {
       bucket.revenue += amount
+      bucket.profit += profit
       bucket.orders += 1
     }
   }
@@ -130,6 +138,9 @@ export async function getOrdersRevenue(range = '7d') {
   return {
     range: safeRange,
     growth: formatGrowthText(currentTotal, previousTotal, comparisonLabel),
-    points: buckets.map(({ label, revenue, orders }) => ({ label, revenue, orders })),
+    ...(includeCost ? { totalProfit: currentProfit } : {}),
+    points: buckets.map(({ label, revenue, profit, orders }) =>
+      includeCost ? { label, revenue, profit, orders } : { label, revenue, orders },
+    ),
   }
 }

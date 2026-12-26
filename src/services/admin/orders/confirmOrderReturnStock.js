@@ -20,7 +20,11 @@ export async function confirmOrderReturnStock(id, actorLabel = 'Admin') {
       throw new AppError(409, 'Đơn hàng này đã được hoàn tồn kho trước đó')
     }
 
-    const { missingItems } = await restoreOrderStock(order, session)
+    const { missingItems } = await restoreOrderStock(order, session, {
+      type: 'order_return_stock',
+      reason: 'Xác nhận nhận hàng hoàn về kho',
+      actorName: actorLabel,
+    })
     order.stockRestored = true
     const historyNote =
       missingItems.length > 0

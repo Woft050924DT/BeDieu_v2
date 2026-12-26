@@ -14,6 +14,7 @@ const productVariantSchema = new mongoose.Schema(
     imageIndex: { type: Number, default: 0, min: 0 },
     price: { type: Number, required: true, min: 0 },
     stock: { type: Number, required: true, min: 0 },
+    avgCost: {type: Number, default:0,min:0}
   },
   { _id: true },
 )
@@ -36,6 +37,7 @@ const productSchema = new mongoose.Schema(
     price: { type: Number, default: 0, min: 0 },
     minPrice: { type: Number, default: 0, min: 0 },
     stock: { type: Number, default: 0, min: 0 },
+    avgCost:{type: Number, default:0, min: 0},
     variants: { type: [productVariantSchema], default: [] },
     images: { type: [productImageSchema], default: [] },
     badge: { type: String, default: '', trim: true, maxlength: 30 },

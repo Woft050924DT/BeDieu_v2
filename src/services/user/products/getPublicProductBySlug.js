@@ -12,7 +12,9 @@ export async function getPublicProductBySlug(slugOrId) {
     ? { _id: key, status: 'active' }
     : { slug: key.toLowerCase(), status: 'active' }
 
-  const product = await Product.findOne(query).select('-hasOrders').lean()
+  const product = await Product.findOne(query)
+    .select('-hasOrders -avgCost -variants.avgCost')
+    .lean()
   if (!product) throw new AppError(404, 'Không tìm thấy sản phẩm')
 
   const allCategories = await Category.find().select('_id parentId isActive').lean()
@@ -26,7 +28,7 @@ export async function getPublicProductBySlug(slugOrId) {
     status: 'active',
     _id: mongoose.trusted({ $ne: product._id }),
   })
-    .select('-hasOrders')
+    .select('-hasOrders -avgCost -variants.avgCost')
     .sort({ updatedAt: -1 })
     .limit(4)
     .lean()

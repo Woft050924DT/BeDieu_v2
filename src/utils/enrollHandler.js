@@ -101,7 +101,12 @@ export function errorHandler(err, req, res, next) {
   }
 
   if (err.name === 'CastError') {
-    return res.status(400).json({ message: 'Mã định danh không hợp lệ' })
+    return res.status(400).json({
+      message:
+        err.kind === 'ObjectId'
+          ? 'Mã định danh không hợp lệ'
+          : 'Dữ liệu truy vấn không đúng định dạng',
+    })
   }
 
   if (err.name === 'ValidationError') {

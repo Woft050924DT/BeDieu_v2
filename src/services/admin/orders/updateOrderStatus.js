@@ -31,7 +31,11 @@ export async function updateOrderStatus(id, { status: nextStatus, note = '' }, a
         historyNote = `${reason} (chờ nhận hàng hoàn để cộng kho)`
         message = `Đã hủy đơn #${order.code}. Vui lòng xác nhận hoàn kho khi hàng trả về.`
       } else if (!order.stockRestored) {
-        const { missingItems } = await restoreOrderStock(order, session)
+        const { missingItems } = await restoreOrderStock(order, session, {
+          type: 'order_cancel_return',
+          reason,
+          actorName: actorLabel,
+        })
         order.stockRestored = true
         if (missingItems.length > 0) {
           historyNote = `${reason} (đã hoàn kho; không tìm thấy: ${missingItems.join(', ')})`

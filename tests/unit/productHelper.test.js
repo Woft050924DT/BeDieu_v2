@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import mongoose from 'mongoose'
+import { Product } from '../../src/models/Product.js'
+import { buildStockFilter } from '../../src/services/admin/products/listProducts.js'
 import {
   assertProductRules,
   buildProductFields,
@@ -74,5 +77,20 @@ describe('productHelper.assertProductRules', () => {
         }),
       (err) => err.status === 400 && /trùng tên/.test(err.message),
     )
+  })
+})
+
+describe('listProducts.buildStockFilter (tương thích sanitizeFilter: true)', () => {
+  it('không bị sanitizeFilter bọc thành $eq và cast hợp lệ với cả stock=low và stock=out', () => {
+    for (const stockMode of ['low', 'out']) {
+      const q = Product.find({ status: 'active', $or: buildStockFilter(stockMode) })
+      mongoose.sanitizeFilter(q.getFilter())
+      q.cast(Product)
+
+      const serialized = JSON.stringify(q.getFilter())
+      assert.doesNotMatch(serialized, /"\$eq":\{"\$exists"/)
+      assert.doesNotMatch(serialized, /"\$eq":\{"\$lte"/)
+    }
+    assert.equal(buildStockFilter('all'), null)
   })
 })
